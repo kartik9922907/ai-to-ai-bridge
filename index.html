@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI-to-AI Bridge</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10131c;color:#f4f5fa;font-family:system-ui,Arial;padding:18px}
+main{max-width:760px;margin:auto}h1{margin:8px 0;color:#d8c7ff}p{color:#b8bfd0}
+textarea,select,button{width:100%;border-radius:12px;padding:13px;font:inherit;margin:8px 0}
+textarea{background:#202637;color:white;border:1px solid #39445c;min-height:110px}
+select{background:#202637;color:white;border:1px solid #39445c}
+button{background:#8b5cf6;color:white;border:0;font-weight:700;cursor:pointer}
+.card{background:#1b2231;border:1px solid #30394c;padding:15px;border-radius:14px;margin:12px 0;white-space:pre-wrap;line-height:1.5}
+.tag{font-size:12px;color:#b9a2ff;font-weight:bold;text-transform:uppercase}
+#status{color:#f6cf75}
+</style>
+</head>
+<body><main>
+<h1>AI ↔ AI Bridge</h1>
+<p>Give both AIs a topic and let them exchange replies. Keep your API keys private—this app uses hosting secrets, not browser storage.</p>
+<label for="prompt">Topic or question</label>
+<textarea id="prompt" placeholder="Example: Discuss how to make a useful study assistant for students."></textarea>
+<label for="rounds">Discussion rounds</label>
+<select id="rounds"><option value="1">1 round (2 replies)</option><option value="2">2 rounds (4 replies)</option><option value="3" selected>3 rounds (6 replies)</option><option value="4">4 rounds (8 replies)</option><option value="5">5 rounds (10 replies)</option><option value="6">6 rounds (12 replies)</option></select>
+<button id="start">Start AI conversation</button>
+<div id="status"></div><section id="results"></section>
+<script>
+const btn=document.getElementById('start'), status=document.getElementById('status'), results=document.getElementById('results');
+btn.onclick=async()=>{
+ const prompt=document.getElementById('prompt').value.trim(); if(!prompt){status.textContent='Enter a topic first.';return;}
+ btn.disabled=true;status.textContent='The AIs are discussing…';results.innerHTML='';
+ try{
+  const r=await fetch('/api/conversation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,rounds:Number(document.getElementById('rounds').value)})});
+  const data=await r.json();if(!r.ok)throw new Error(data.error||'Request failed');
+  data.transcript.forEach(m=>{const d=document.createElement('div');d.className='card';const tag=document.createElement('div');tag.className='tag';tag.textContent=m.speaker+' · Round '+m.round;const body=document.createElement('div');body.textContent=m.text;d.append(tag,body);results.appendChild(d);});
+  status.textContent='Conversation finished.';
+ }catch(e){status.textContent='Error: '+e.message;}finally{btn.disabled=false;}
+};
+</script></main></body></html>
