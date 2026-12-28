@@ -1,0 +1,87 @@
+const express = require("express");
+const OpenAI = require("openai");
+const { GoogleGenerativeAI } = require("@google/generative-ai");
+
+const app = express();
+app.use(express.json());
+app.use(express.static("public"));
+
+app.post("/api/conversation", async (req, res) => {
+  try {
+    const prompt = String(req.body.prompt || "").trim();
+    const rounds = Math.min(
+      Math.max(Number(req.body.rounds) || 3, 1),
+      6
+    );
+
+    if (!prompt) {
+      return res.status(400).json({
+        error: "Enter a topic first."
+      });
+    }
+
+    const openai = new OpenAI({
+      apiKey: process.env.OPENAI_API_KEY
+    });
+
+    const gemini = new GoogleGenerativeAI(
+      process.env.GEMINI_API_KEY
+    );
+
+    const model = gemini.getGenerativeModel({
+      model: "gemini-2.5-flash"
+    });
+
+    let previous = prompt;
+    const transcript = [];
+
+    for (let i = 1; i <= rounds; i++) {
+      const result = await model.generateContent(
+        `Original topic: ${prompt}
+ChatGPT's latest message: ${previous}
+Respond thoughtfully and concisely.`
+      );
+
+      const gText = result.response.text();
+
+      transcript.push({
+        speaker: "Gemini",
+        round: i,
+        text: gText
+      });
+
+      const answer = await openai.chat.completions.create({
+        model: "gpt-4.1-mini",
+        messages: [
+          {
+            role: "system",
+            content: "Discuss the topic with Gemini. Be thoughtful and concise."
+          },
+          {
+            role: "user",
+            content: `Topic: ${prompt}\nGemini says: ${gText}`
+          }
+        ]
+      });
+
+      const oText = answer.choices[0].message.content || "";
+
+      transcript.push({
+        speaker: "ChatGPT",
+        round: i,
+        text: oText
+      });
+
+      previous = oText;
+    }
+
+    res.json({ transcript });
+
+  } catch (error) {
+    res.status(500).json({
+      error: error.message
+    });
+  }
+});
+
+app.listen(process.env.PORT || 3000);
